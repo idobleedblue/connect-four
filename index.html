@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Connect 4</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  background: #0d1117;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  color: white;
+  padding: 24px;
+}
+
+h1 {
+  font-size: 2.8rem;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  margin-bottom: 20px;
+  background: linear-gradient(135deg, #ff6b6b, #ffd93d);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+#player-labels {
+  display: flex;
+  gap: 40px;
+  margin-bottom: 16px;
+}
+
+.player-label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 700;
+  font-size: 1rem;
+  opacity: 0.35;
+  transition: opacity 0.25s;
+}
+.player-label.active { opacity: 1; }
+
+.dot {
+  width: 22px; height: 22px;
+  border-radius: 50%;
+}
+.dot.p1 { background: radial-gradient(circle at 35% 35%, #ff9999, #e63946); box-shadow: 0 2px 8px rgba(230,57,70,0.5); }
+.dot.p2 { background: radial-gradient(circle at 35% 35%, #ffe999, #f9c74f); box-shadow: 0 2px 8px rgba(249,199,79,0.5); }
+
+#status {
+  font-size: 1.3rem;
+  font-weight: 700;
+  margin-bottom: 20px;
+  min-height: 2em;
+  text-align: center;
+  letter-spacing: 0.02em;
+}
+.status-p1 { color: #ff6b6b; }
+.status-p2 { color: #ffd93d; }
+.status-win { animation: statusPulse 0.6s ease infinite alternate; }
+@keyframes statusPulse {
+  from { transform: scale(1); }
+  to { transform: scale(1.07); }
+}
+
+#board-wrap {
+  background: #1c2333;
+  border-radius: 20px;
+  padding: 14px;
+  box-shadow: 0 24px 80px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255,255,255,0.05);
+}
+
+.col-arrows {
+  display: grid;
+  grid-template-columns: repeat(7, 72px);
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.col-arrow {
+  height: 28px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 16px;
+  opacity: 0;
+  transition: opacity 0.15s;
+  cursor: pointer;
+}
+.col-arrow.show { opacity: 1; }
+
+#board {
+  display: grid;
+  grid-template-columns: repeat(7, 72px);
+  grid-template-rows: repeat(6, 72px);
+  gap: 8px;
+}
+
+.cell {
+  width: 72px; height: 72px;
+  border-radius: 50%;
+  background: #0d1117;
+  cursor: pointer;
+  position: relative;
+  overflow: visible;
+  transition: background 0.15s;
+  box-shadow: inset 0 3px 10px rgba(0,0,0,0.5);
+}
+.cell:hover { background: #161b22; }
+
+.piece {
+  position: absolute;
+  top: 0; left: 0;
+  width: 100%; height: 100%;
+  border-radius: 50%;
+  pointer-events: none;
+}
+.piece.p1 {
+  background: radial-gradient(circle at 35% 35%, #ff9999, #e63946);
+  box-shadow: 0 4px 16px rgba(230,57,70,0.55), inset 0 -2px 4px rgba(0,0,0,0.2);
+}
+.piece.p2 {
+  background: radial-gradient(circle at 35% 35%, #ffe999, #f9c74f);
+  box-shadow: 0 4px 16px rgba(249,199,79,0.55), inset 0 -2px 4px rgba(0,0,0,0.15);
+}
+.piece.dropping {
+  transition: transform 0.38s cubic-bezier(0.4, 0, 0.6, 1.35);
+}
+.piece.bounce {
+  animation: bounce 0.25s ease forwards;
+}
+@keyframes bounce {
+  0%   { transform: translateY(0); }
+  40%  { transform: translateY(-10px); }
+  70%  { transform: translateY(4px); }
+  100% { transform: translateY(0); }
+}
+.piece.win-flash {
+  animation: winFlash 0.45s ease infinite alternate;
+}
+@keyframes winFlash {
+  from { transform: scale(1);    box-shadow: 0 0 10px rgba(255,255,255,0.3); }
+  to   { transform: scale(1.15); box-shadow: 0 0 30px rgba(255,255,255,0.9); }
+}
+
+#controls { margin-top: 24px; }
+button {
+  background: linear-gradient(135deg, #e63946, #c1121f);
+  color: white;
+  border: none;
+  border-radius: 14px;
+  padding: 13px 36px;
+  font-size: 1rem;
+  font-weight: 800;
+  cursor: pointer;
+  letter-spacing: 0.04em;
+  transition: transform 0.12s, box-shadow 0.12s;
+  box-shadow: 0 6px 20px rgba(230,57,70,0.35);
+}
+button:hover { transform: translateY(-2px); box-shadow: 0 10px 28px rgba(230,57,70,0.45); }
+button:active { transform: translateY(0); }
+
+/* Confetti */
+.confetti {
+  position: fixed;
+  pointer-events: none;
+  z-index: 1000;
+  border-radius: 3px;
+  animation: fall linear forwards;
+}
+@keyframes fall {
+  0%   { transform: translateY(-40px) rotate(0deg);   opacity: 1; }
+  80%  { opacity: 1; }
+  100% { transform: translateY(105vh) rotate(900deg); opacity: 0; }
+}
+</style>
+</head>
+<body>
+
+<h1>Connect 4</h1>
+
+<div id="player-labels">
+  <div class="player-label active" id="lbl1"><div class="dot p1"></div><span>Player 1</span></div>
+  <div class="player-label"        id="lbl2"><div class="dot p2"></div><span>Player 2</span></div>
+</div>
+
+<div id="status" class="status-p1">Player 1's turn</div>
+
+<div id="board-wrap">
+  <div class="col-arrows" id="arrows"></div>
+  <div id="board"></div>
+</div>
+
+<div id="controls">
+  <button onclick="reset()">New Game</button>
+</div>
+
+<script>
+const ROWS = 6, COLS = 7;
+let grid, turn, over, busy;
+
+function init() {
+  grid = Array.from({length: ROWS}, () => Array(COLS).fill(0));
+  turn = 1; over = false; busy = false;
+  renderArrows();
+  renderBoard();
+  setStatus(`Player 1's turn`, 'status-p1');
+  setActive(1);
+}
+
+/* ── Render ── */
+function renderArrows() {
+  const el = document.getElementById('arrows');
+  el.innerHTML = '';
+  for (let c = 0; c < COLS; c++) {
+    const a = document.createElement('div');
+    a.className = 'col-arrow';
+    a.textContent = turn === 1 ? '🔴' : '🟡';
+    a.id = `arr${c}`;
+    a.addEventListener('click', () => drop(c));
+    a.addEventListener('mouseenter', () => showArr(c));
+    a.addEventListener('mouseleave', () => hideArr(c));
+    el.appendChild(a);
+  }
+}
+
+function renderBoard() {
+  const el = document.getElementById('board');
+  el.innerHTML = '';
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      const cell = document.createElement('div');
+      cell.className = 'cell';
+      cell.id = `cell-${r}-${c}`;
+      if (grid[r][c]) {
+        const p = document.createElement('div');
+        p.className = `piece p${grid[r][c]}`;
+        p.id = `piece-${r}-${c}`;
+        cell.appendChild(p);
+      }
+      cell.addEventListener('click', () => drop(c));
+      cell.addEventListener('mouseenter', () => showArr(c));
+      cell.addEventListener('mouseleave', () => hideArr(c));
+      el.appendChild(cell);
+    }
+  }
+}
+
+function showArr(c) { if (!over && !busy) document.getElementById(`arr${c}`)?.classList.add('show'); }
+function hideArr(c) { document.getElementById(`arr${c}`)?.classList.remove('show'); }
+
+/* ── Drop ── */
+async function drop(c) {
+  if (over || busy) return;
+  const row = lowestEmpty(c);
+  if (row < 0) return;
+  busy = true;
+
+  grid[row][c] = turn;
+  renderBoard();
+  await animateDrop(row, c);
+
+  const win = findWin(row, c);
+  if (win) {
+    over = true;
+    highlightWin(win);
+    const name = turn === 1 ? 'Player 1' : 'Player 2';
+    setStatus(`${name} wins! 🎉`, `status-p${turn} status-win`);
+    setActive(turn);
+    confetti();
+  } else if (isDraw()) {
+    over = true;
+    setStatus('Draw! 🤝', '');
+  } else {
+    turn = turn === 1 ? 2 : 1;
+    setStatus(`Player ${turn}'s turn`, `status-p${turn}`);
+    setActive(turn);
+    renderArrows();
+  }
+  busy = false;
+}
+
+function lowestEmpty(c) {
+  for (let r = ROWS - 1; r >= 0; r--) if (grid[r][c] === 0) return r;
+  return -1;
+}
+
+function animateDrop(row, col) {
+  return new Promise(res => {
+    const piece = document.getElementById(`piece-${row}-${col}`);
+    if (!piece) { res(); return; }
+    const cellH = 72 + 8;
+    const startY = -(row + 1) * cellH - 30;
+    piece.style.transform = `translateY(${startY}px)`;
+    piece.offsetHeight; // reflow
+    piece.classList.add('dropping');
+    piece.style.transform = 'translateY(0)';
+    const done = () => {
+      piece.classList.remove('dropping');
+      piece.classList.add('bounce');
+      setTimeout(res, 220);
+    };
+    piece.addEventListener('transitionend', done, {once: true});
+    setTimeout(done, 600); // fallback
+  });
+}
+
+/* ── Win detection ── */
+function findWin(row, col) {
+  const p = grid[row][col];
+  const dirs = [[0,1],[1,0],[1,1],[1,-1]];
+  for (const [dr, dc] of dirs) {
+    let cells = [[row, col]];
+    for (let s of [-1, 1]) {
+      for (let i = 1; i < 4; i++) {
+        const r = row + dr*i*s, c = col + dc*i*s;
+        if (r >= 0 && r < ROWS && c >= 0 && c < COLS && grid[r][c] === p) cells.push([r,c]);
+        else break;
+      }
+    }
+    if (cells.length >= 4) return cells;
+  }
+  return null;
+}
+
+function isDraw() { return grid[0].every(v => v !== 0); }
+
+function highlightWin(cells) {
+  for (const [r,c] of cells) {
+    document.getElementById(`piece-${r}-${c}`)?.classList.add('win-flash');
+  }
+}
+
+/* ── UI helpers ── */
+function setStatus(txt, cls) {
+  const el = document.getElementById('status');
+  el.textContent = txt;
+  el.className = cls;
+}
+function setActive(p) {
+  document.getElementById('lbl1').classList.toggle('active', p === 1);
+  document.getElementById('lbl2').classList.toggle('active', p === 2);
+}
+
+/* ── Confetti ── */
+function confetti() {
+  const colors = ['#ff6b6b','#ffd93d','#6bcb77','#4d96ff','#ff9f43','#ff6b9d','#a29bfe'];
+  for (let i = 0; i < 100; i++) {
+    const el = document.createElement('div');
+    el.className = 'confetti';
+    el.style.cssText = `
+      left:${Math.random()*100}vw;
+      top:-20px;
+      width:${6+Math.random()*8}px;
+      height:${10+Math.random()*8}px;
+      background:${colors[Math.floor(Math.random()*colors.length)]};
+      animation-duration:${1.4+Math.random()*2}s;
+      animation-delay:${Math.random()*0.9}s;
+    `;
+    document.body.appendChild(el);
+    el.addEventListener('animationend', () => el.remove());
+  }
+}
+
+function reset() { init(); }
+
+init();
+</script>
+</body>
+</html>
